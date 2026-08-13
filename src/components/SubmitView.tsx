@@ -147,7 +147,6 @@ export function SubmitView({ user, onSubmitted }: Props) {
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
-                capture="environment"
                 onChange={(e) => handlePick(e.target.files)}
                 disabled={preparing || uploading}
               />
@@ -155,9 +154,9 @@ export function SubmitView({ user, onSubmitted }: Props) {
                 📷
               </span>
               <span className="camera-text">
-                {preparing ? '画像を準備しています…' : 'タップしてカメラを起動'}
+                {preparing ? '画像を準備しています…' : 'タップして写真を追加'}
               </span>
-              <span className="camera-sub">写真ライブラリからも選べます</span>
+              <span className="camera-sub">撮影・ライブラリ・ファイルから選べます</span>
             </label>
           )}
         </div>

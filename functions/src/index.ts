@@ -25,7 +25,10 @@ initializeApp();
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 const functionsRegion = defineString('FUNCTIONS_REGION', { default: 'us-central1' });
-const geminiModel = defineString('GEMINI_MODEL', { default: 'gemini-2.5-flash' });
+const geminiModel = defineString('GEMINI_MODEL', { default: 'gemini-3.5-flash' });
+// onObjectFinalized は FIREBASE_CONFIG からバケット名を解決しようとするが、
+// デプロイ時の解析フェーズでこれが失敗しタイムアウトする問題があるため明示的に指定する。
+const storageBucket = defineString('STORAGE_BUCKET');
 
 const RECEIPTS = 'receipts';
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -41,6 +44,7 @@ function buildDownloadUrl(bucket: string, objectPath: string, token: string): st
 export const processReceiptImage = onObjectFinalized(
   {
     region: functionsRegion,
+    bucket: storageBucket,
     memory: '512MiB',
     timeoutSeconds: 120,
     retry: false,

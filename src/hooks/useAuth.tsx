@@ -43,7 +43,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // ポップアップがブロックされた端末ではリダイレクト方式にフォールバックするため、
     // 起動時にリダイレクト結果を回収しておく。
-    getRedirectResult(auth).catch(() => undefined);
+    // ここで失敗を握り潰すと「ログイン画面に戻るだけ」で原因が分からなくなるため必ず表示する。
+    getRedirectResult(auth).catch((err: unknown) => {
+      console.error('リダイレクトログインの結果を取得できませんでした', err);
+      setError('ログイン処理を完了できませんでした。ブラウザの Cookie 設定を確認して再度お試しください。');
+    });
 
     return onAuthStateChanged(
       auth,
@@ -71,7 +75,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
-      setError('ログインに失敗しました。時間をおいて再度お試しください。');
+      console.error('ログインに失敗しました', err);
+      if (code === 'auth/unauthorized-domain') {
+        // 認証ドメインの設定漏れは開発者が直すべき設定ミスなので、原因を明示する
+        setError('このドメインは Firebase Authentication の承認済みドメインに登録されていません。');
+        return;
+      }
+      setError(`ログインに失敗しました（${code || '原因不明'}）。時間をおいて再度お試しください。`);
     }
   }, []);
 

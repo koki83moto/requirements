@@ -16,6 +16,9 @@ Firestore に保存 → 会計係が返金ステータスを更新、という�
 - 要件定義: [requirements.md](requirements.md)（**仕様の一次情報。変更前に必ず確認する**）
 - 利用者向けの説明・セットアップ手順: [README.md](README.md)
 - 作業ディレクトリ: `C:\Users\kouki\requirements`（Windows / PowerShell）
+- **本番環境**: Firebase プロジェクト `receipt-manager-circle`（Blaze プラン）
+  公開 URL: https://receipt-manager-circle.web.app
+  Firestore / Storage リージョン: `asia-northeast1`（東京）
 
 > 補足: ユーザーからの初回依頼文には「履歴書管理アプリ」とあったが、requirements.md の内容は
 > 領収書精算管理アプリであるため、要件定義書を正として実装している。
@@ -100,6 +103,29 @@ scripts/generate-icons.mjs
    第 2 世代の Storage トリガーは Eventarc の制約でリージョンが一致していないとデプロイに失敗する。
    `functions/.env` の `FUNCTIONS_REGION` で設定（デフォルト `us-central1`）。
 
+7. **`authDomain` は配信ドメインと一致させる（OAuth リダイレクト URI の追加が必須）**
+   既定値 `*.firebaseapp.com` のまま `*.web.app` で配信すると認証がクロスドメインになり、
+   サードパーティ Cookie を制限するブラウザでリダイレクト認証の結果が失われ、
+   ログイン画面に戻り続ける（実機で発生を確認）。
+   `VITE_FIREBASE_AUTH_DOMAIN` を配信ドメインにすることで同一オリジン化して解決した。
+   ただしこの変更だけでは `redirect_uri_mismatch` になるため、Google Cloud Console の
+   OAuth クライアント（Web client (auto created by Google Service)）の
+   「承認済みのリダイレクト URI」に `https://<AUTH_DOMAIN>/__/auth/handler` を追加する必要がある。
+
+8. **Gemini モデル名は固定しすぎない**
+   `gemini-2.5-flash` は「新規プロジェクトのユーザーには提供されない」404 エラーで実機テスト時に失敗した
+   （今回のように後から作った Firebase プロジェクトは新規ユーザー扱いになりうる）。
+   `functions/.env` の `GEMINI_MODEL` で切り替えられるようにしてあるので、404 が出たら
+   https://ai.google.dev/gemini-api/docs/models で現行モデルを確認して差し替える。
+   2026-08-13 時点では `gemini-3.5-flash` を使用。
+
+9. **`onObjectFinalized` にはバケット名を明示的に渡す**
+   バケット省略時は `process.env.FIREBASE_CONFIG` から解決しようとするが、`firebase deploy` の
+   ソース解析フェーズでこれが解決できず `Cannot determine backend specification. Timeout after 10000`
+   でデプロイが失敗する事象を確認した。`functions/.env` の `STORAGE_BUCKET` を
+   `defineString` で読み込み、`onObjectFinalized({ bucket: storageBucket, ... })` のように
+   明示的に指定することで回避している。
+
 ---
 
 ## 5. 進行状況
@@ -120,15 +146,25 @@ scripts/generate-icons.mjs
 - [x] README.md / CLAUDE.md
 - [x] 検証: `npm run build` 成功、`npm --prefix functions run build` 成功
 - [x] 検証: 開発サーバー起動 → セットアップ案内画面とログイン画面の描画をブラウザで確認（コンソールエラーなし）
+- [x] **本番 Firebase プロジェクトの構築・デプロイ完了**（プロジェクト ID: `receipt-manager-circle`）
+      Blaze プラン / Firestore（asia-northeast1）/ Storage（asia-northeast1）/
+      Google ログイン / Secret Manager（`GEMINI_API_KEY`）/ Functions 2本 / Hosting すべて反映済み
+      公開 URL: https://receipt-manager-circle.web.app
+- [x] 会計係権限の付与（`admins/{uid}`）まで実施し、会計タブの表示を確認
+- [x] **実機での疎通確認**: ログイン → 申請（撮影 or ライブラリ選択）→ OCR（Gemini 3.5 Flash）→
+      履歴表示 → 返金ステータス更新まで一連の動作を確認済み
+- [x] カメラ起動不可端末への対応（「撮影」「ライブラリから選択」を別ボタンに分離）
+- [x] git への初回コミット・プッシュ（ブランチ `feat/receipt-manager-app` に push 済み。
+      main へのマージは未実施）
 
 ### 未検証・未実施（次にやること） ⏳
 
-- [ ] **実際の Firebase プロジェクトでの疎通確認**（ログイン → 申請 → OCR → 返金更新の一連の流れ）
-      ※ ユーザー側で Firebase プロジェクト作成・`.env` 記入・`firebase deploy` が必要
 - [ ] **エミュレータでのルール検証** — ローカルに JDK が入っていないため未実施
       （`npm run emulators` には JDK 11+ が必要）
-- [ ] Gemini の実画像に対する抽出精度の確認とプロンプト調整（`functions/src/gemini.ts` の `PROMPT`）
-- [ ] git への初回コミット・プッシュ（リモート未設定。コミットはユーザーの指示待ち）
+- [ ] Gemini の実画像に対する抽出精度の継続確認とプロンプト調整（`functions/src/gemini.ts` の `PROMPT`）
+      → 1件は実機で成功を確認済みだが、多様な形式の領収書での精度検証は未実施
+- [ ] `feat/receipt-manager-app` ブランチの `main` へのマージ（ユーザー判断待ち）
+- [ ] サークルの他メンバーへの展開・複数人での動作確認
 
 ### 既知の制約 / 今後の検討事項
 

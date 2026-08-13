@@ -40,7 +40,7 @@ AI（Gemini）が店舗名・日付・明細・合計金額を自動で読み取
 | データベース | Cloud Firestore（リアルタイム同期） |
 | 画像ストレージ | Cloud Storage for Firebase |
 | サーバーレス処理 | Cloud Functions for Firebase（第 2 世代 / Node.js 20 / TypeScript） |
-| AI OCR | Gemini API（`gemini-2.5-flash`、JSON スキーマ指定で構造化出力） |
+| AI OCR | Gemini API（`gemini-3.5-flash`、JSON スキーマ指定で構造化出力） |
 | ホスティング | Firebase Hosting |
 
 ### 処理の流れ
@@ -124,7 +124,27 @@ firebase deploy
 
 `firebase deploy` でセキュリティルール・Functions・Hosting がまとめて反映されます。
 
-### 6. 会計係（管理者）の設定
+### 6. 認証ドメインと OAuth リダイレクト URI の設定（重要）
+
+`.env` の `VITE_FIREBASE_AUTH_DOMAIN` は、**アプリを配信するドメインと同じ**にしてください
+（例: `your-project-id.web.app`）。Firebase コンソールの既定値（`*.firebaseapp.com`）のままだと
+認証がクロスドメインになり、サードパーティ Cookie を制限するブラウザ（スマホ等）では
+ログイン後に何度もログイン画面へ戻されます。
+
+既定値から変更した場合は、Google 側の OAuth クライアントにもリダイレクト URI の追加が必要です。
+これを忘れると「**エラー 400: redirect_uri_mismatch**」でログインできません。
+
+1. [Google Cloud Console の認証情報](https://console.cloud.google.com/apis/credentials) を開く
+2. 「OAuth 2.0 クライアント ID」の `Web client (auto created by Google Service)` を開く
+3. 「承認済みのリダイレクト URI」に次を追加して保存する（既存の URI は消さない）
+
+```
+https://<AUTH_DOMAIN>/__/auth/handler
+```
+
+反映まで数分かかることがあります。
+
+### 7. 会計係（管理者）の設定
 
 管理者は Firestore の `admins` コレクションで管理します。クライアントからは変更できません。
 
@@ -229,3 +249,5 @@ firebase deploy
 | Functions のデプロイでリージョンエラーになる | `functions/.env` の `FUNCTIONS_REGION` を Storage バケットと同じリージョンにしてください |
 | 「会計」タブが表示されない | `admins/{uid}` ドキュメントを作成し、再ログインしてください |
 | ログインのポップアップが開かない | ポップアップがブロックされた場合は自動的にリダイレクト方式に切り替わります。ブラウザの設定も確認してください |
+| ログインしても何度もログイン画面に戻される | `VITE_FIREBASE_AUTH_DOMAIN` が配信ドメインと異なります。「6. 認証ドメインと OAuth リダイレクト URI の設定」を確認してください |
+| 「エラー 400: redirect_uri_mismatch」と表示される | OAuth クライアントに `https://<AUTH_DOMAIN>/__/auth/handler` が登録されていません。同じく手順 6 を参照してください |
