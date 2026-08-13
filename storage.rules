@@ -1,0 +1,28 @@
+rules_version = '2';
+
+// =====================================================================
+//  Cloud Storage セキュリティルール
+//  - 読み取り: 認証済みユーザーのみ（会計係が全員の領収書を確認できるようにするため）
+//  - 書き込み: 自分のフォルダ配下にのみ、画像ファイル 10MB まで
+// =====================================================================
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    match /receipts/{userId}/{fileName} {
+      allow read: if request.auth != null;
+
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+
+      // アップロード済み画像の上書きは禁止（改ざん防止）。削除は本人のみ。
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

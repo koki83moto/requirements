@@ -1,0 +1,52 @@
+# ---- 依存関係 ----
+node_modules/
+functions/node_modules/
+
+# ---- ビルド成果物 ----
+dist/
+build/
+functions/lib/
+*.tsbuildinfo
+
+# ---- 環境変数・機密情報（絶対にコミットしないこと） ----
+.env
+.env.*
+!.env.example
+functions/.env
+functions/.env.*
+!functions/.env.example
+functions/.secret.local
+
+# Firebase サービスアカウント鍵 / 認証情報
+*serviceAccount*.json
+*service-account*.json
+*-firebase-adminsdk-*.json
+gcloud-credentials.json
+.firebase-admin-key.json
+
+# Google/Firebase CLI が生成するプロジェクト紐付け情報（個人のプロジェクトIDを含む）
+.firebaserc
+
+# ---- Firebase CLI キャッシュ / エミュレータ ----
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+database-debug.log*
+pubsub-debug.log*
+storage-debug.log*
+*.log
+emulator-data/
+
+# ---- OS / エディタ ----
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# ---- その他 ----
+coverage/
+.cache/
+*.local

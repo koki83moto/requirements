@@ -1,0 +1,84 @@
+rules_version = '2';
+
+// =====================================================================
+//  Firestore セキュリティルール
+//  - 一般メンバー: 自分の申請のみ閲覧・作成できる
+//  - 会計係(管理者): 全申請を閲覧でき、返金ステータスを更新できる
+//
+//  管理者の識別: admins/{uid} ドキュメントが存在するユーザーを管理者とみなす。
+//  （ドキュメントの追加/削除は Firebase コンソールまたは Admin SDK からのみ）
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ---- 管理者リスト ----
+    // 自分が管理者かどうかの判定にのみ使うため、自分自身のドキュメントの取得だけ許可。
+    // 一覧取得・書き込みはクライアントからは一切不可（コンソール / Admin SDK 経由のみ）。
+    match /admins/{uid} {
+      allow get: if isOwner(uid);
+      allow list, create, update, delete: if false;
+    }
+
+    // ---- 領収書申請 ----
+    match /receipts/{receiptId} {
+
+      // 作成時に必須フィールドが揃っているか検証する
+      function validCreate() {
+        let d = request.resource.data;
+        return d.userId == request.auth.uid
+          && d.applicantName is string && d.applicantName.size() > 0 && d.applicantName.size() <= 50
+          && d.purpose is string && d.purpose.size() > 0 && d.purpose.size() <= 200
+          && d.storagePath is string
+          && d.storagePath.matches('^receipts/' + request.auth.uid + '/.*')
+          && d.isReimbursed == false          // 初期ステータスは必ず「未払い」
+          && d.createdAt == request.time
+          && d.ocrStatus == 'pending';
+      }
+
+      // 本人が編集してよいのは「用途」のみ。返金済みになった申請は編集不可。
+      function ownerEditableUpdate() {
+        return resource.data.isReimbursed == false
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['purpose', 'updatedAt']);
+      }
+
+      // 会計係が変更してよいのは返金ステータス関連のみ
+      function adminStatusUpdate() {
+        return request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['isReimbursed', 'reimbursedAt', 'reimbursedBy', 'updatedAt'])
+          && request.resource.data.isReimbursed is bool;
+      }
+
+      allow get:    if isOwner(resource.data.userId) || isAdmin();
+      // 一覧取得は「自分の申請だけ」に絞り込んだクエリのみ許可（管理者は全件可）
+      allow list:   if isAdmin()
+                     || (isSignedIn() && request.query.limit <= 200
+                         && resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() && validCreate();
+      allow update: if (isOwner(resource.data.userId) && ownerEditableUpdate())
+                     || (isAdmin() && adminStatusUpdate());
+      // 未払いのうちは本人が取り下げ可能。返金済みの記録は会計係のみ削除できる。
+      allow delete: if (isOwner(resource.data.userId) && resource.data.isReimbursed == false)
+                     || isAdmin();
+    }
+
+    // 上記以外へのアクセスはすべて拒否
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
