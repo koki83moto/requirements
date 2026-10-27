@@ -15,7 +15,7 @@ Firestore に保存 → 会計係が返金ステータスを更新、という�
 
 - 要件定義: [requirements.md](requirements.md)（**仕様の一次情報。変更前に必ず確認する**）
 - 利用者向けの説明・セットアップ手順: [README.md](README.md)
-- 作業ディレクトリ: `C:\Users\kouki\requirements`（Windows / PowerShell）
+- 作業ディレクトリ: `C:\Users\kouki\receipt-reimbursement`（Windows / PowerShell）
 - **本番環境**: Firebase プロジェクト `receipt-manager-circle`（Blaze プラン）
   公開 URL: https://receipt-manager-circle.web.app
   Firestore / Storage リージョン: `asia-northeast1`（東京）
@@ -153,9 +153,12 @@ scripts/generate-icons.mjs
 - [x] 会計係権限の付与（`admins/{uid}`）まで実施し、会計タブの表示を確認
 - [x] **実機での疎通確認**: ログイン → 申請（撮影 or ライブラリ選択）→ OCR（Gemini 3.5 Flash）→
       履歴表示 → 返金ステータス更新まで一連の動作を確認済み
-- [x] カメラ起動不可端末への対応（「撮影」「ライブラリから選択」を別ボタンに分離）
-- [x] git への初回コミット・プッシュ（ブランチ `feat/receipt-manager-app` に push 済み。
-      main へのマージは未実施）
+- [x] 写真追加を単一ボタンに統一（`capture` 属性を付けず、OS 標準の選択メニュー＝撮影・ライブラリ・ファイルに委ねる）。
+      `capture="environment"` を付けるとカメラ起動不可の端末でライブラリ選択が出なくなるため付けない
+- [x] git への初回コミット・プッシュ、`feat/receipt-manager-app` を `main` へ fast-forward マージ・push 済み
+- [x] GitHub リポジトリ名を `requirements` → `receipt-reimbursement` に変更
+      （https://github.com/koki83moto/receipt-reimbursement 。旧 URL は自動リダイレクト）
+      ローカルのフォルダ名も `C:\Users\kouki\receipt-reimbursement` に変更済み
 
 ### 未検証・未実施（次にやること） ⏳
 
@@ -163,7 +166,6 @@ scripts/generate-icons.mjs
       （`npm run emulators` には JDK 11+ が必要）
 - [ ] Gemini の実画像に対する抽出精度の継続確認とプロンプト調整（`functions/src/gemini.ts` の `PROMPT`）
       → 1件は実機で成功を確認済みだが、多様な形式の領収書での精度検証は未実施
-- [ ] `feat/receipt-manager-app` ブランチの `main` へのマージ（ユーザー判断待ち）
 - [ ] サークルの他メンバーへの展開・複数人での動作確認
 
 ### 既知の制約 / 今後の検討事項
